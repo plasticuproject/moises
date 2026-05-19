@@ -1,48 +1,56 @@
-# Moises Python SDK
+# 🎧 Moises Python SDK
 
 [![PyPI version](https://badge.fury.io/py/moises.svg)](https://pypi.org/project/moises/)
 [![PyPI license](https://badge.fury.io/license/moises)](https://pypi.org/project/moises/#license)
 [![Python Version](https://img.shields.io/pypi/badge/moises/pyproject.toml)](https://www.python.org/)
+[![Dev Status](https://img.shields.io/badge/Stability-Alpha-yellow.svg)](https://github.com/plasticuproject/moises)
 
-The official Python SDK for the Moises Developer Platform. Easily isolate vocals, drums, bass, and other audio stems from multi-track audio, all with simple, asynchronous Python calls.
+The **Moises Python SDK** is the official asynchronous Python client for the Moises Developer Platform. Seamlessly isolate audio stems—vocals, drums, bass, and more—from multi-track audio within your Python applications.
+
+## ✨ Features
+*   **Cross-Platform:** Python 3.13+ compatible.
+*   **Asynchronous:** Fully supports modern Python `async/await` patterns.
+*   **Comprehensive Coverage:** Wraps all core platform functionalities, including folder processing, job polling, and file uploads.
+*   **Type-Safe:** Uses Pydantic v2 for guaranteed data validation of API responses.
 
 ## 🚀 Quick Start Guide
 
-Before you begin, ensure you have installed the required libraries.
+Getting started is simple. First, install the SDK:
 
 ```bash
 pip install moises
 ```
 
-### Example: Processing a Folder
-
-To process an entire folder of audio files (e.g., all `.mp3` files in `./songs`) and save the stems to a local directory, follow these steps:
+To process an entire folder of audio files (e.g., all `.mp3` files in `./songs`) and save the stems to a local directory, use the `process_folder` method:
 
 ```python
 import asyncio
 from moises import MoisesClient
 
-API_KEY = "your-api-key"
+# 🚨 Remember to use your actual API Key
+API_KEY = "YOUR_MOISES_API_KEY" 
 INPUT_FOLDER = "./songs"
 OUTPUT_FOLDER = "./stems"
-WORKFLOW = "moises/stems-vocals-drums-bass-other"
+WORKFLOW = "moises/stems-vocals-drums-bass-other" # Example workflow
 
 async def main():
-    # Use the async context manager for ensuring secure client closure
+    """
+    Initializes the MoisesClient and processes all files in the specified folder.
+    """
+    # Use the async context manager for secure client closure and session management
     async with MoisesClient(api_key=API_KEY) as moises:
         try:
-            # Process all files in the input folder
+            print("Starting folder processing...")
             status = await moises.process_folder(
                 workflow=WORKFLOW,
                 input_folder=INPUT_FOLDER,
                 output_folder=OUTPUT_FOLDER,
-                # Optional: control how many files are processed concurrently
+                # Optional: control concurrency
                 options={"concurrency": 5} 
             )
-            print(f"Processing status: {status}")
+            print(f"✅ Processing finished with status: {status}")
         except Exception as e:
-            print(f"An error occurred during processing: {e}")
-
+            print(f"❌ An error occurred during processing: {e}")
 
 if __name__ == "__main__":
     asyncio.run(main())
@@ -50,48 +58,36 @@ if __name__ == "__main__":
 
 ## 🛠️ API Reference
 
-The `MoisesClient` class provides asynchronous methods matching the core developer platform functionalities.
+The `MoisesClient` class provides all asynchronous methods to interact with the API.
 
-### `MoisesClient(api_key: str)`
+### Core Methods
 
-Initializes the client instance with your required API key.
+| Method | Description | Async/Sync | Returns |
+| :--- | :--- | :--- | :--- |
+| `__init__(api_key)` | Initializes the client session. | `__aenter__` | `MoisesClient` instance |
+| `upload_file(file_location)` | Uploads a local audio file to the temporary server. | `async` | `str` (Download URL) |
+| `add_job(...)` | Creates a new job job and returns the unique ID. | `async` | `str` (Job ID) |
+| `get_job(job_id)` | Retrieves the current status and metadata for a single job. | `async` | `Job` (Pydantic Model) |
+| `list_jobs(status=None, workflow=None)` | Lists all jobs, optionally filtered by status or workflow. | `async` | `list[Job]` |
+| `wait_for_job_completion(job_id)` | Polls the API until the job reaches a terminal state. | `async` | `Job` (Final state) |
+| `download_job_results(job_id, output_folder)` | Downloads all job results to the local filesystem and returns metadata. | `async` | `list[str]` (Paths) |
+| `process_single_file(workflow, origin, output_folder)` | Utility to manage the full lifecycle for one file (upload -> job -> download -> delete). | `async` | `None` |
+| `process_folder(workflow, input_folder, output_folder, options=None)` | Processes all files in a directory, managing job lifecycle and cleanup. | `async` | `str` (Status) |
 
-### `upload_file(file_location: str) -> str`
+### Job Data Model (`Job` class)
+The `Job` object, validated by Pydantic, encapsulates all necessary job state information:
+*   `id`: The unique job ID.
+*   `status`: The current status (`QUEUED`, `STARTED`, `SUCCEEDED`, `FAILED`).
+*   `workflow`: Details about the workflow used.
+*   `result`: A nested dictionary containing the output URLs/paths.
 
-Uploads a local audio file to Moises' temporary file server.
+## 📚 Dependencies & Setup
 
-**Returns:** The temporary, accessible download URL for the uploaded file.
-
-### `add_job(job_name: str, workflow_name: str, params: Dict[str, Any]) -> str`
-
-Creates a new job job. Use this when you have a specific input URL and parameters that bypass simple file uploads (e.g., streaming inputs).
-
-**Returns:** The unique job ID (`str`) assigned by the Moises API.
-
-### `get_job(job_id: str) -> Job`
-
-Retrieves the current status and metadata for a specified job.
-
-**Returns:** A validated `Job` object (Pydantic model). It includes `status` (`SUCCEEDED`, `FAILED`, etc.).
-
-### `wait_for_job_completion(job_id: str) -> Job`
-
-Polls the API repeatedly until the job status is terminal (`SUCCEEDED` or `FAILED`).
-
-**Returns:** The final, realized `Job` object.
-
-### `list_jobs(status: Optional[list[str]] = None, workflow: Optional[list[str]] = None) -> list[Job]`
-
-Lists all jobs associated with your account, allowing filtering by status or workflow.
-
-**Returns:** A list of `Job` objects.
-
-### `process_folder(workflow: str, input_folder: str, output_folder: str, options: Optional[Dict[str, int]] = None) -> str`
-
-The primary workflow function. Processes all media files within a folder sequentially, managing lifecycle, and cleans up resources upon completion.
-
-## 🧩 Dependencies
-
-This library requires `httpx` for asynchronous HTTP requests and `pydantic` for robust data modeling.
+This SDK relies on:
+*   **`httpx`**: For high-performance, asynchronous HTTP requests.
+*   **`pydantic`**: For rock-solid, Pythonic data validation.
 
 **Requires Python 3.13+**
+
+---
+*Generated by the Moises SDK porting agent.*
